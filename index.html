@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video with Blurred Subtitles</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #1a1a1a;
+            font-family: Arial, sans-serif;
+            padding: 20px;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 30px;
+            background-color: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 12px;
+            min-width: 400px;
+        }
+
+        .control-row {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .control-label {
+            color: white;
+            min-width: 100px;
+            font-size: 16px;
+        }
+
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            height: 6px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #007bff;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #007bff;
+            cursor: pointer;
+        }
+
+        .slider-value {
+            color: white;
+            min-width: 60px;
+            text-align: right;
+            font-size: 16px;
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: 0.4s;
+            border-radius: 34px;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: 0.4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .toggle-slider {
+            background-color: #007bff;
+        }
+
+        input:checked + .toggle-slider:before {
+            transform: translateX(26px);
+        }
+
+        .video-container {
+            position: relative;
+            max-width: 90vw;
+            max-height: 90vh;
+        }
+
+        video {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        /* Hide default video subtitles */
+        video::cue {
+            display: none;
+        }
+
+        /* Custom subtitle styling with backdrop filter blur */
+        .subtitle-box {
+            position: absolute;
+            bottom: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 12px 24px;
+            background-color: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(32px);
+            -webkit-backdrop-filter: blur(32px);
+            border-radius: 8px;
+            color: white;
+            font-size: 24px;
+            font-weight: 500;
+            text-align: center;
+            max-width: 80%;
+            display: none;
+            z-index: 10;
+        }
+
+        .subtitle-box.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        <div class="control-row">
+            <button id="playPauseBtn">Play</button>
+        </div>
+        <div class="control-row">
+            <span class="control-label">Blur Amount:</span>
+            <input type="range" id="blurSlider" min="0" max="64" value="32" step="0.5">
+            <span class="slider-value" id="blurValue">32px</span>
+        </div>
+        <div class="control-row">
+            <span class="control-label">Enable Blur:</span>
+            <label class="toggle-switch">
+                <input type="checkbox" id="blurToggle" checked>
+                <span class="toggle-slider"></span>
+            </label>
+        </div>
+        <div class="control-row">
+            <span class="control-label">Custom Captions:</span>
+            <label class="toggle-switch">
+                <input type="checkbox" id="customCaptionsToggle" checked>
+                <span class="toggle-slider"></span>
+            </label>
+        </div>
+    </div>
+
+    <div class="video-container">
+        <video id="videoPlayer" controls crossorigin="anonymous" loop>
+            <source src="https://files.catbox.moe/kgwds7.mp4" type="video/mp4">
+            <track id="subtitleTrack" kind="subtitles" src="subtitles.vtt" srclang="en" label="English" default>
+            Your browser does not support the video tag.
+        </video>
+        <div id="subtitleBox" class="subtitle-box"></div>
+    </div>
+
+    <script>
+        const video = document.getElementById('videoPlayer');
+        const track = document.getElementById('subtitleTrack');
+        const subtitleBox = document.getElementById('subtitleBox');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const blurSlider = document.getElementById('blurSlider');
+        const blurValue = document.getElementById('blurValue');
+        const blurToggle = document.getElementById('blurToggle');
+        const customCaptionsToggle = document.getElementById('customCaptionsToggle');
+        let textTrack;
+
+        // Play/Pause button functionality
+        playPauseBtn.addEventListener('click', function() {
+            if (video.paused) {
+                video.play();
+                playPauseBtn.textContent = 'Pause';
+            } else {
+                video.pause();
+                playPauseBtn.textContent = 'Play';
+            }
+        });
+
+        // Update button text when video state changes
+        video.addEventListener('play', function() {
+            playPauseBtn.textContent = 'Pause';
+        });
+
+        video.addEventListener('pause', function() {
+            playPauseBtn.textContent = 'Play';
+        });
+
+        // Blur slider functionality
+        function updateBlur() {
+            const blurAmount = blurSlider.value;
+            blurValue.textContent = blurAmount + 'px';
+            
+            if (blurToggle.checked) {
+                subtitleBox.style.backdropFilter = `blur(${blurAmount}px)`;
+                subtitleBox.style.webkitBackdropFilter = `blur(${blurAmount}px)`;
+            }
+        }
+
+        blurSlider.addEventListener('input', updateBlur);
+
+        // Blur toggle functionality
+        blurToggle.addEventListener('change', function() {
+            if (this.checked) {
+                updateBlur();
+            } else {
+                subtitleBox.style.backdropFilter = 'none';
+                subtitleBox.style.webkitBackdropFilter = 'none';
+            }
+        });
+
+        // Custom captions toggle functionality
+        customCaptionsToggle.addEventListener('change', function() {
+            if (textTrack) {
+                if (this.checked) {
+                    // Use custom captions
+                    textTrack.mode = 'hidden';
+                    // Re-trigger cue change to show current subtitle if any
+                    const activeCues = textTrack.activeCues;
+                    if (activeCues && activeCues.length > 0) {
+                        subtitleBox.textContent = activeCues[0].text;
+                        subtitleBox.classList.add('active');
+                    }
+                } else {
+                    // Use native captions
+                    textTrack.mode = 'showing';
+                    subtitleBox.classList.remove('active');
+                }
+            }
+        });
+
+        // Wait for track to load
+        track.addEventListener('load', function() {
+            textTrack = video.textTracks[0];
+            textTrack.mode = 'hidden'; // Hide default subtitles, use custom by default
+
+            // Listen for cue changes
+            textTrack.addEventListener('cuechange', function() {
+                // Only update custom subtitle box if custom captions are enabled
+                if (customCaptionsToggle.checked) {
+                    const activeCues = textTrack.activeCues;
+                    
+                    if (activeCues && activeCues.length > 0) {
+                        // Display the first active cue in our custom subtitle box
+                        subtitleBox.textContent = activeCues[0].text;
+                        subtitleBox.classList.add('active');
+                    } else {
+                        // Hide subtitle box when no active cues
+                        subtitleBox.classList.remove('active');
+                    }
+                }
+            });
+        });
+
+        // Fallback: Enable text track if not loaded via event
+        video.addEventListener('loadedmetadata', function() {
+            if (video.textTracks.length > 0) {
+                textTrack = video.textTracks[0];
+                textTrack.mode = 'hidden';
+            }
+        });
+    </script>
+</body>
+</html>
